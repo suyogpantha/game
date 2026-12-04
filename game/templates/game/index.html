@@ -1,0 +1,254 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="Subway Dash 3D - a 3D endless runner built with Django and Three.js.">
+    <meta name="theme-color" content="#111827">
+    <title>Subway Dash 3D</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23111827'/%3E%3Cpath d='M32 14 50 24v16L32 50 14 40V24z' fill='none' stroke='%235eead4' stroke-width='4'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="{% static 'game/css/style.css' %}">
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "{% static 'game/vendor/three.module.min.js' %}"
+            }
+        }
+    </script>
+    <script type="module" src="{% static 'game/js/game.js' %}"></script>
+</head>
+<body>
+    <div class="page">
+        <header class="site-header">
+            <div>
+                <a class="brand" href="{% url 'home' %}" aria-label="Subway Dash 3D home">Subway Dash 3D</a>
+                <p class="tagline">Django + Three.js endless runner</p>
+            </div>
+            <div class="header-right">
+                <a class="ghost-btn" href="https://github.com/suyogpantha" target="_blank" rel="noopener noreferrer">GitHub</a>
+                <button class="ghost-btn" id="soundBtn" type="button" aria-label="Mute sound" aria-pressed="false">
+                    <span id="soundIcon">🔊</span><span class="button-text">Sound</span>
+                </button>
+            </div>
+        </header>
+
+        <main>
+            <section class="intro">
+                <div>
+                    <h1>Subway Dash</h1>
+                    <p class="lede">Run through three lanes, dodge trains and barriers, collect coins, and survive the chase when you make mistakes.</p>
+                </div>
+                <div class="intro-stats">
+                    <div class="stat-card">
+                        <span class="stat-label">Session best</span>
+                        <strong id="hero-best">{{ high_score }}</strong>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">Controls</span>
+                        <span class="stat-value">Arrows / WASD / Swipe</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="game-grid" aria-label="Game area">
+                <div class="stage-shell">
+                    <div class="stage-topbar">
+                        <span>Game</span>
+                        <span class="stage-status">WebGL</span>
+                    </div>
+
+                    <div class="stage" id="stage">
+                        <canvas id="gameCanvas" aria-label="Subway Dash 3D game. Use arrow keys, WASD or the on-screen buttons to play."></canvas>
+                        <div class="webgl-fallback hidden" id="webglFallback">
+                            <strong>3D could not start</strong>
+                            <span>Your browser needs WebGL enabled to run Subway Dash 3D.</span>
+                        </div>
+
+                        <div class="hud" id="hud">
+                            <div class="hud-group start">
+                                <div class="hud-chip coin-chip">
+                                    <span class="hud-label">Coins</span>
+                                    <strong class="coin-value"><span class="coin-dot"></span><span id="coins">0</span></strong>
+                                </div>
+                            </div>
+                            <div class="score-core">
+                                <div class="hud-chip score-chip" id="scoreChip">
+                                    <span class="hud-label">Score</span>
+                                    <strong id="score">000000</strong>
+                                    <div class="multiplier-line">
+                                        <b id="multiplierValue">×1</b>
+                                        <span id="multiplierTag">Multiplier</span>
+                                    </div>
+                                    <div class="powerup-row">
+                                        <span class="double-pill hidden" id="doubleTimer">×2 <b id="doubleClock">10s</b></span>
+                                        <span class="booster-pill hidden" id="hudBooster">Boost ×1.5</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="hud-group end">
+                                <div class="hud-chip best-chip">
+                                    <span class="hud-label">Best</span>
+                                    <strong id="best-score">{{ high_score }}</strong>
+                                </div>
+                                <button class="icon-btn" id="pauseBtn" type="button" aria-label="Pause game" title="Pause (P)">
+                                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="speed-hud" aria-hidden="true">
+                            <span>Speed</span>
+                            <div class="speed-track"><i id="speedFill"></i></div>
+                            <b><span id="speedValue">0</span><small>km/h</small></b>
+                        </div>
+
+                        <div class="chase-hud hidden" id="chaseHud" aria-hidden="true">
+                            <span class="chase-mark"><i></i>Chase</span>
+                            <div class="chase-track"><i id="chaseFill"></i></div>
+                            <b id="chaseState">CLEAR</b>
+                        </div>
+
+                        <div class="mission-toast hidden" id="missionToast" role="status" aria-live="polite">
+                            <span>Mission complete</span>
+                            <strong id="missionToastText">New multiplier unlocked</strong>
+                            <b>+1 multiplier</b>
+                        </div>
+
+                        <div class="trick-callout" id="trickCallout" aria-hidden="true">
+                            <span>Trick</span>
+                            <strong id="trickCalloutText">BACKFLIP</strong>
+                        </div>
+
+                        <div class="overlay" id="startOverlay">
+                            <div class="overlay-card start-card">
+                                <span class="overlay-tag">Ready</span>
+                                <h2>Start run</h2>
+                                <p>Switch lanes, jump, slide, and land on train roofs. Barrier/sign mistakes trigger the chase. A train crash ends the run.</p>
+                                <button class="booster-toggle" id="boosterBtn" type="button" aria-pressed="false">
+                                    <span class="booster-copy">
+                                        <b>Score booster</b>
+                                        <small id="boosterText">Off · standard scoring</small>
+                                    </span>
+                                    <span class="booster-switch" aria-hidden="true"><i></i></span>
+                                </button>
+                                <button class="cta" id="startBtn" type="button">Play</button>
+                                <div class="overlay-meta">
+                                    <span><i class="key">←</i><i class="key">→</i> move</span>
+                                    <span><i class="key">↑</i> jump</span>
+                                    <span><i class="key">↓</i> slide</span>
+                                </div>
+                                <p class="overlay-hint">Train crash ends the run · Mistakes bring the chase · <kbd>P</kbd> to pause</p>
+                            </div>
+                        </div>
+
+                        <div class="overlay hidden" id="pauseOverlay">
+                            <div class="overlay-card">
+                                <span class="overlay-tag">Paused</span>
+                                <h2>Game paused</h2>
+                                <p>Take a break and resume when you're ready.</p>
+                                <button class="cta" id="resumeBtn" type="button">Resume</button>
+                                <button class="text-btn" id="pauseRestartBtn" type="button">Restart run</button>
+                            </div>
+                        </div>
+
+                        <div class="overlay hidden" id="gameOverOverlay">
+                            <div class="overlay-card gameover-card">
+                                <span class="overlay-tag danger">Game over</span>
+                                <h2>Run finished</h2>
+                                <span class="new-best hidden" id="newBestBadge">New high score</span>
+                                <div class="result-grid">
+                                    <div>
+                                        <span>Score</span>
+                                        <strong id="finalScore">0</strong>
+                                    </div>
+                                    <div>
+                                        <span>Distance</span>
+                                        <strong><span id="finalDistance">0</span><small>m</small></strong>
+                                    </div>
+                                    <div>
+                                        <span>Coins</span>
+                                        <strong id="finalCoins">0</strong>
+                                    </div>
+                                    <div>
+                                        <span>Multiplier</span>
+                                        <strong><span id="finalMultiplier">×1</span></strong>
+                                    </div>
+                                </div>
+                                <p class="best-line previous">Previous best <strong id="finalPreviousBest">0</strong></p>
+                                <p class="best-line">Personal best <strong id="finalBest">0</strong></p>
+                                <p class="booster-result hidden" id="boosterResult">Score Booster ×1.5 applied</p>
+                                <button class="cta" id="restartBtn" type="button">Run again</button>
+                                <button class="text-btn" id="menuBtn" type="button">Back to start</button>
+                            </div>
+                        </div>
+
+                        <div class="touch-controls" id="touchControls" aria-label="Touch controls">
+                            <button type="button" data-action="left" aria-label="Move left">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m6-6-6 6 6 6"/></svg>
+                            </button>
+                            <button type="button" data-action="jump" aria-label="Jump">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+                                <small>Jump</small>
+                            </button>
+                            <button type="button" data-action="slide" aria-label="Slide">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14m-6-6 6 6 6-6"/></svg>
+                                <small>Slide</small>
+                            </button>
+                            <button type="button" data-action="right" aria-label="Move right">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="stage-foot">
+                        <div class="key-hints">
+                            <span><kbd>←</kbd><kbd>→</kbd> Lane</span>
+                            <span><kbd>↑</kbd> Jump</span>
+                            <span><kbd>↓</kbd> Slide</span>
+                            <span><kbd>P</kbd> Pause</span>
+                        </div>
+                        <span class="swipe-hint">Swipe or use buttons on mobile</span>
+                    </div>
+                </div>
+
+                <aside class="rail">
+                    <div class="panel runner-panel">
+                        <span class="panel-kicker">Missions</span>
+                        <div class="runner-head">
+                            <div>
+                                <h2>Current run goals</h2>
+                                <span class="runner-sub" id="missionsDone">0 / 29 COMPLETE</span>
+                            </div>
+                        </div>
+                        <div class="multiplier-summary">
+                            <span>Permanent multiplier</span>
+                            <strong id="permanentMultiplierRail">×1</strong>
+                        </div>
+                        <ul class="mission-list" id="missionList"></ul>
+                    </div>
+
+                    <div class="panel best-panel">
+                        <span class="panel-kicker">Session record</span>
+                        <strong id="bestScoreCard">{{ high_score }}</strong>
+                        <div class="record-track"><i id="recordFill"></i></div>
+                        <span class="record-note">Score comes from distance, multiplier, coins, and pickups.</span>
+                    </div>
+
+                    <div class="panel tip-panel">
+                        <span class="panel-kicker">Tip</span>
+                        <p>Jump onto train roofs to stay safe. Barrier or sign mistakes start the chase; a train crash ends the run.</p>
+                    </div>
+                </aside>
+            </section>
+        </main>
+
+        <footer class="site-footer">
+            <span>Built with Django, Three.js, and plain JavaScript.</span>
+            <span>Local project / not affiliated with Subway Surfers.</span>
+        </footer>
+    </div>
+
+    <form class="csrf-holder" aria-hidden="true">{% csrf_token %}</form>
+</body>
+</html>

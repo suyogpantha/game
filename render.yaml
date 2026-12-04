@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: subway-dash
+    runtime: python
+    plan: free
+    buildCommand: |
+      python -m pip install --upgrade pip
+      pip install -r requirements.txt
+      python manage.py collectstatic --noinput
+      python manage.py migrate
+    startCommand: gunicorn subwaygame.wsgi:application
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.9
+      - key: DJANGO_SETTINGS_MODULE
+        value: subwaygame.settings
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: ALLOWED_HOSTS
+        value: subway-dash.onrender.com
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://subway-dash.onrender.com
