@@ -104,7 +104,7 @@ The repo includes a `render.yaml` blueprint so the app can be deployed to [Rende
 1. Push this repository to GitHub (see `.gitignore` — it excludes `db.sqlite3`, virtual envs and caches).
 2. In the Render dashboard, choose **New → Blueprint** and select this repository.
 3. Render reads `render.yaml` and creates a **free** Python web service named `subway-dash`.
-4. Deploy. Render runs the build (`pip install -r requirements.txt`, `python manage.py collectstatic --noinput`, `python manage.py migrate`) and starts the service with **gunicorn**.
+4. Deploy. Render runs the build (`pip install -r requirements.txt`, `python manage.py collectstatic --noinput`, `python manage.py migrate`) and starts the service with **gunicorn** (bound to `$PORT`).
 
 ### Manual setup
 
@@ -112,7 +112,7 @@ If you prefer to create the service by hand:
 
 - **Runtime:** Python
 - **Build command:** `pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate`
-- **Start command:** `gunicorn subwaygame.wsgi:application`
+- **Start command:** `gunicorn subwaygame.wsgi:application --bind 0.0.0.0:$PORT`
 - **Health check path:** `/`
 
 Environment variables (already declared in `render.yaml`):
