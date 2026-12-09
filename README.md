@@ -40,6 +40,10 @@ game/
     └── vendor/three.module.min.js
 ```
 
+## Live site
+
+Play here: **https://suyoggame.onrender.com/**
+
 ## Run on Windows
 
 1. Open this folder in VS Code (make sure `manage.py` and `requirements.txt` are visible).
